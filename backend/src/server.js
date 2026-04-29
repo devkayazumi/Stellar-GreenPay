@@ -11,6 +11,8 @@ const rateLimit = require("express-rate-limit");
 require("dotenv").config();
 const { runMigrations } = require("./db/migrate");
 const { startTurretsServer } = require("./services/turrets");
+const { WebSocketServer } = require("ws");
+const { startIndexer, setWebSocketServer } = require("./services/indexerService");
 
 const app  = express();
 const PORT = process.env.PORT || 4000;
@@ -48,9 +50,15 @@ async function startServer() {
   await runMigrations();
   
   // Start the main API server
-  app.listen(PORT, () => {
+  const httpServer = app.listen(PORT, () => {
     console.log(`\n  🌱 Stellar GreenPay API\n  🚀 Running at http://localhost:${PORT}\n  🌐 Network: ${process.env.STELLAR_NETWORK || "testnet"}\n`);
   });
+
+  const wss = new WebSocketServer({ server: httpServer });
+  setWebSocketServer(wss);
+
+  // Start the indexer
+  startIndexer();
 
   // Start the Turrets server for donation matching (if enabled)
   if (process.env.ENABLE_TURRETS === "true") {
